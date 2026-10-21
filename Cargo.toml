@@ -1,0 +1,12 @@
+[package]
+name = "myotp"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+glib = "0.22.10"
+gtk = { version = "0.11.5", package = "gtk4" }
+
+[[bin]]
+name = "myotp"
+path = "main.rs"
