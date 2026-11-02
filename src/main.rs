@@ -1,5 +1,4 @@
 
-use glib::OptionArg::String;
 use gtk::prelude::*;
 mod camera;
 
@@ -48,7 +47,7 @@ fn open_add_token_dialog(window: &gtk::ApplicationWindow){
         #[weak]
         window,
         move |_| {
-            open_add_token_dialog(&window);
+            camera::scan_qr_code_dialog()
         }
     ));
 
