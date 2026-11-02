@@ -1,7 +1,7 @@
 
-use std::println;
-
+use glib::OptionArg::String;
 use gtk::prelude::*;
+mod camera;
 
 
 fn on_activate(application: &gtk::Application) {
@@ -38,7 +38,40 @@ fn open_add_token_dialog(window: &gtk::ApplicationWindow){
         .modal(true)
         .default_width(350)
         .build();
+
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
+
+    let button_manual = create_icon_and_text_button("list-add-symbolic", "Manual");
+    let button_qr = create_icon_and_text_button("camera-photo-symbolic", "QR-Code");
+
+    button_qr.connect_clicked(glib::clone!(
+        #[weak]
+        window,
+        move |_| {
+            open_add_token_dialog(&window);
+        }
+    ));
+
+    content.append(&button_manual);
+    content.append(&button_qr);
+
+    dialog.set_child(Some(&content));
+
      dialog.present();
+}
+
+fn create_icon_and_text_button(icon_name: &str, text: &str) -> gtk::Button {
+    let button = gtk::Button::new();
+    let content = gtk::Box::new(
+        gtk::Orientation::Horizontal,
+        6
+    );
+    let icon = gtk::Image::from_icon_name(icon_name);
+    let label = gtk::Label::new(Some(text));
+    content.append(&icon);
+    content.append(&label);
+    button.set_child(Some(&content));
+    return button
 }
 
 fn main() {
