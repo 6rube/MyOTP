@@ -23,7 +23,7 @@ impl Format {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::FreeOtp => "FreeOTP (encrypted)",
+            Self::FreeOtp => "FreeOTP Android 2.x (encrypted)",
             Self::Aegis => "Aegis JSON (unencrypted)",
             Self::OtpAuth => "otpauth:// text (unencrypted)",
             Self::Google => "Google migration text (unencrypted)",

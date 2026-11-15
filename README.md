@@ -31,13 +31,16 @@ On Arch Linux, use the source build instructions below.
 - Generate time-based (TOTP) and counter-based (HOTP) codes.
 - Add accounts by scanning a QR code or entering details manually.
 - Store account secrets in the system keyring.
-- Import and export encrypted FreeOTP backups, unencrypted Aegis JSON,
+- Import and export encrypted FreeOTP Android 2.x backups, unencrypted Aegis JSON,
   Google migration text, and `otpauth://` text files.
 - Support 6- and 8-digit codes with SHA-1, SHA-256, or SHA-512.
 - A mobile-friendly GTK interface.
 
 Google migration imports use text files; the camera scans individual account
 QR codes. Unencrypted exports contain your OTP secrets—keep them private.
+
+FreeOTP 1.x backups are not supported; the encrypted FreeOTP format requires
+FreeOTP Android 2.x.
 
 ## Build from source
 

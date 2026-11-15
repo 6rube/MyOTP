@@ -199,10 +199,10 @@ fn transfer_dialog(
             "This file will contain unencrypted secrets. Anyone with the file can generate your codes. Store it securely and delete transfer copies when finished."
         }
         (Operation::Import, true) => {
-            "Enter the master password used to create this FreeOTP backup. Existing accounts will be kept."
+            "Enter the master password used to create this FreeOTP Android 2.x backup. FreeOTP 1.x backups are not supported. Existing accounts will be kept."
         }
         (Operation::Export, true) => {
-            "Choose a password to encrypt your backup. You will need it to import the backup in MyOTP or FreeOTP."
+            "Choose a password to encrypt your backup. You will need it to import the backup in MyOTP or FreeOTP Android 2.x. FreeOTP 1.x cannot restore this format."
         }
     }));
     instruction.set_wrap(true);
