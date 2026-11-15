@@ -1,0 +1,44 @@
+name: Debian package
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'debian/**'
+      - 'scripts/build-deb.sh'
+      - 'data/**'
+      - 'Cargo.*'
+      - 'build.rs'
+      - 'src/**'
+      - '.github/workflows/debian.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: debian:unstable-slim
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git build-essential debhelper cargo rustc pkg-config libgtk-4-dev libglib2.0-dev-bin libgdk-pixbuf-2.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good desktop-file-utils appstream
+      - uses: actions/checkout@v4
+      - name: Build and test package
+        run: ./scripts/build-deb.sh
+      - name: Inspect package
+        run: |
+          for package in target/debian/myotp_*.deb; do
+            dpkg-deb --info "$package"
+            dpkg-deb --contents "$package"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: myotp-${{ matrix.runner }}
+          path: |
+            target/debian/*.deb
+            target/debian/*.buildinfo
+            target/debian/*.changes

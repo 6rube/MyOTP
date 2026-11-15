@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github._6rube.MyOTP</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>MyOTP</name>
+  <summary>Generate one-time authentication codes</summary>
+  <developer id="net.6rube">
+    <name>6rube</name>
+  </developer>
+  <description>
+    <p>MyOTP is a mobile-friendly authenticator for Linux. Generate TOTP and
+    HOTP codes, scan account setup QR codes with your camera, and transfer
+    accounts using authenticator backup files.</p>
+    <p>Account secrets are stored in your desktop Secret Service keyring.</p>
+  </description>
+  <launchable type="desktop-id">io.github._6rube.MyOTP.desktop</launchable>
+  <url type="homepage">https://github.com/6rube/MyOTP</url>
+  <url type="bugtracker">https://github.com/6rube/MyOTP/issues</url>
+  <provides>
+    <binary>myotp</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>

@@ -3,7 +3,7 @@ use std::{io::Read, path::PathBuf};
 use gtk::{gio, prelude::*};
 use zeroize::Zeroizing;
 
-use crate::{accounts, backup, secret};
+use crate::{accounts, backup, secret, transfer::Format};
 
 #[derive(Clone, Copy)]
 enum Operation {
@@ -39,7 +39,7 @@ pub fn build(window: &gtk::ApplicationWindow, content: &gtk::Box) -> gtk::MenuBu
             popover,
             move |_| {
                 popover.popdown();
-                choose_file(&window, &content, operation);
+                choose_format(&window, &content, operation);
             }
         ));
         items.append(&button);
@@ -53,8 +53,9 @@ pub fn build(window: &gtk::ApplicationWindow, content: &gtk::Box) -> gtk::MenuBu
             popover.popdown();
             let dialog = gtk::AboutDialog::builder()
                 .transient_for(&window).modal(true).destroy_with_parent(true)
+                .logo_icon_name("io.github._6rube.MyOTP")
                 .program_name("MyOTP").version(env!("CARGO_PKG_VERSION"))
-                .comments("An OTP authenticator for Linux. Supports TOTP and HOTP, camera QR scanning, and password-protected FreeOTP backups. Secrets are stored in your system keyring.")
+                .comments("An OTP authenticator for Linux. Supports TOTP and HOTP, camera QR scanning, and FreeOTP, Aegis, Google migration, and otpauth file import/export. Secrets are stored in your system keyring.")
                 .build();
             dialog.present();
         }
@@ -65,28 +66,84 @@ pub fn build(window: &gtk::ApplicationWindow, content: &gtk::Box) -> gtk::MenuBu
     menu
 }
 
-fn choose_file(window: &gtk::ApplicationWindow, content: &gtk::Box, operation: Operation) {
+fn choose_format(window: &gtk::ApplicationWindow, content: &gtk::Box, operation: Operation) {
+    let dialog = gtk::Dialog::builder()
+        .title(format!("{} format", operation.label()))
+        .transient_for(window)
+        .modal(true)
+        .destroy_with_parent(true)
+        .default_width(360)
+        .build();
+    dialog.add_button("Cancel", gtk::ResponseType::Cancel);
+    dialog.add_button("Continue", gtk::ResponseType::Accept);
+    let body = dialog.content_area();
+    body.set_spacing(12);
+    body.set_margin_top(16);
+    body.set_margin_bottom(16);
+    body.set_margin_start(16);
+    body.set_margin_end(16);
+    let formats = gtk::DropDown::from_strings(&Format::ALL.map(Format::label));
+    body.append(&formats);
+    let google_note = gtk::Label::new(Some(
+        "Google migration uses text files with one otpauth-migration:// URI per line. QR images and camera scanning of migration codes are not supported here.",
+    ));
+    google_note.set_wrap(true);
+    google_note.set_visible(false);
+    body.append(&google_note);
+    formats.connect_selected_notify(move |formats| {
+        google_note
+            .set_visible(Format::ALL.get(formats.selected() as usize) == Some(&Format::Google));
+    });
+    let note = gtk::Label::new(Some(
+        "Aegis JSON, Google migration, and URI files contain unencrypted secrets. Anyone with the file can generate your codes.",
+    ));
+    note.set_wrap(true);
+    body.append(&note);
+    dialog.connect_response(glib::clone!(
+        #[weak]
+        window,
+        #[weak]
+        content,
+        move |dialog, response| {
+            let format = Format::ALL.get(formats.selected() as usize).copied();
+            dialog.close();
+            if response == gtk::ResponseType::Accept
+                && let Some(format) = format
+            {
+                choose_file(&window, &content, operation, format);
+            }
+        }
+    ));
+    dialog.present();
+}
+
+fn choose_file(
+    window: &gtk::ApplicationWindow,
+    content: &gtk::Box,
+    operation: Operation,
+    format: Format,
+) {
     let action = match operation {
         Operation::Import => gtk::FileChooserAction::Open,
         Operation::Export => gtk::FileChooserAction::Save,
     };
     let chooser = gtk::FileChooserNative::new(
-        Some(&format!("{} FreeOTP backup", operation.label())),
+        Some(&format!("{} {}", operation.label(), format.label())),
         Some(window),
         action,
         Some(operation.label()),
         Some("Cancel"),
     );
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some("FreeOTP backup (*.xml)"));
-    filter.add_pattern("*.xml");
+    filter.set_name(Some(format.label()));
+    filter.add_pattern(&format!("*.{}", format.extension()));
     chooser.add_filter(&filter);
     let all = gtk::FileFilter::new();
     all.set_name(Some("All files"));
     all.add_pattern("*");
     chooser.add_filter(&all);
     if matches!(operation, Operation::Export) {
-        chooser.set_current_name("myotp-backup.xml");
+        chooser.set_current_name(&format!("myotp-backup.{}", format.extension()));
     }
     chooser.connect_response(glib::clone!(
         #[weak]
@@ -100,7 +157,7 @@ fn choose_file(window: &gtk::ApplicationWindow, content: &gtk::Box, operation: O
                 return;
             }
             match file.and_then(|file| file.path()) {
-                Some(path) => password_dialog(&window, &content, operation, path),
+                Some(path) => transfer_dialog(&window, &content, operation, format, path),
                 None => message(
                     &window,
                     "Select a local file",
@@ -112,10 +169,11 @@ fn choose_file(window: &gtk::ApplicationWindow, content: &gtk::Box, operation: O
     chooser.show();
 }
 
-fn password_dialog(
+fn transfer_dialog(
     window: &gtk::ApplicationWindow,
     content: &gtk::Box,
     operation: Operation,
+    format: Format,
     path: PathBuf,
 ) {
     let dialog = gtk::Dialog::builder()
@@ -133,21 +191,29 @@ fn password_dialog(
     body.set_margin_bottom(16);
     body.set_margin_start(16);
     body.set_margin_end(16);
-    let instruction = gtk::Label::new(Some(match operation {
-        Operation::Import => {
+    let instruction = gtk::Label::new(Some(match (operation, format.encrypted()) {
+        (Operation::Import, false) => {
+            "Import accounts from this file. Existing accounts will be kept."
+        }
+        (Operation::Export, false) => {
+            "This file will contain unencrypted secrets. Anyone with the file can generate your codes. Store it securely and delete transfer copies when finished."
+        }
+        (Operation::Import, true) => {
             "Enter the master password used to create this FreeOTP backup. Existing accounts will be kept."
         }
-        Operation::Export => {
+        (Operation::Export, true) => {
             "Choose a password to encrypt your backup. You will need it to import the backup in MyOTP or FreeOTP."
         }
     }));
     instruction.set_wrap(true);
     body.append(&instruction);
-    body.append(&gtk::Label::new(Some("Password")));
     let password = gtk::PasswordEntry::builder().show_peek_icon(true).build();
-    body.append(&password);
+    if format.encrypted() {
+        body.append(&gtk::Label::new(Some("Password")));
+        body.append(&password);
+    }
     let confirmation = gtk::PasswordEntry::builder().show_peek_icon(true).build();
-    if matches!(operation, Operation::Export) {
+    if format.encrypted() && matches!(operation, Operation::Export) {
         body.append(&gtk::Label::new(Some("Confirm password")));
         body.append(&confirmation);
     }
@@ -165,11 +231,12 @@ fn password_dialog(
                 return;
             }
             let entered = Zeroizing::new(password.text().to_string());
-            if entered.is_empty() {
+            if format.encrypted() && entered.is_empty() {
                 status.set_text("Enter a password.");
                 return;
             }
-            if matches!(operation, Operation::Export)
+            if format.encrypted()
+                && matches!(operation, Operation::Export)
                 && entered.as_str() != confirmation.text().as_str()
             {
                 status.set_text("The passwords do not match.");
@@ -188,8 +255,8 @@ fn password_dialog(
             let status = status.clone();
             glib::spawn_future_local(async move {
                 let result = match operation {
-                    Operation::Import => import_file(path, entered).await,
-                    Operation::Export => export_file(path, entered).await,
+                    Operation::Import => import_file(path, format, entered).await,
+                    Operation::Export => export_file(path, format, entered).await,
                 };
                 if matches!(operation, Operation::Import) {
                     accounts::refresh(&window, &content);
@@ -212,12 +279,16 @@ fn password_dialog(
     dialog.present();
 }
 
-async fn export_file(path: PathBuf, password: Zeroizing<String>) -> Result<String, String> {
+async fn export_file(
+    path: PathBuf,
+    format: Format,
+    password: Zeroizing<String>,
+) -> Result<String, String> {
     let accounts = secret::export_accounts()
         .await
         .map_err(|error| error.to_string())?;
     let count = accounts.len();
-    let bytes = tokio::task::spawn_blocking(move || backup::export(&accounts, &password))
+    let bytes = tokio::task::spawn_blocking(move || format.export(&accounts, &password))
         .await
         .map_err(|_| "Could not prepare the backup.".to_owned())?
         .map_err(|error| error.to_string())?;
@@ -230,18 +301,20 @@ async fn export_file(path: PathBuf, password: Zeroizing<String>) -> Result<Strin
         )
         .await
         .map_err(|(_, error)| format!("Could not save backup: {error}"))?;
-    Ok(format!(
-        "Exported {count} accounts in FreeOTP's encrypted backup format."
-    ))
+    Ok(format!("Exported {count} accounts as {}.", format.label()))
 }
 
-async fn import_file(path: PathBuf, password: Zeroizing<String>) -> Result<String, String> {
+async fn import_file(
+    path: PathBuf,
+    format: Format,
+    password: Zeroizing<String>,
+) -> Result<String, String> {
     let imported = tokio::task::spawn_blocking(move || -> backup::BackupResult<_> {
         let mut bytes = Vec::new();
         std::fs::File::open(path)?
             .take((backup::MAX_FILE_SIZE + 1) as u64)
             .read_to_end(&mut bytes)?;
-        backup::import(&bytes, &password)
+        format.import(&bytes, &password)
     })
     .await
     .map_err(|_| "Could not read the backup.".to_owned())?

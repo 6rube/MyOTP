@@ -1,0 +1,49 @@
+# Building a Debian package
+
+Build on the Debian/FuriOS release and architecture on which you will install
+MyOTP. For FLX1s, build natively on the phone or in a matching arm64 environment.
+An amd64 package from a PC will not run on the phone. Building against newer
+libraries can also produce a package that an older device cannot install.
+
+The locked GTK/GStreamer Rust crates require Rust and Cargo 1.92 or newer.
+Check `rustc --version` and `cargo --version`; older Debian releases may need
+newer distribution packages. Do not bypass missing build dependencies.
+
+Install the build dependencies:
+
+```sh
+sudo apt update
+sudo apt install build-essential debhelper cargo rustc pkg-config \
+  libgtk-4-dev libglib2.0-dev-bin libgdk-pixbuf-2.0-dev libgstreamer1.0-dev \
+  libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base \
+  gstreamer1.0-plugins-good desktop-file-utils appstream
+./scripts/build-deb.sh
+```
+
+The helper verifies build dependencies, copies source into an isolated directory
+under `target/debian`, fetches the locked Cargo dependencies, and runs
+`dpkg-buildpackage --build=binary --no-sign`. The package build itself runs Cargo
+with `--frozen` and no network access. Tests run before packaging. Build artifacts,
+including `myotp_0.1.0-1_arm64.deb` on arm64, appear in `target/debian/`.
+No root access is needed to build. Install the appropriate binary package with:
+
+```sh
+sudo apt install ./target/debian/myotp_0.1.0-1_arm64.deb
+```
+
+The package installs the executable, launcher, scalable icon, license, and README.
+Debhelper computes runtime library dependencies from the binary; GStreamer camera
+plugins are listed explicitly. A running Secret Service provider (for example,
+GNOME Keyring) is required to save accounts. The optional libcamera plugin depends
+on the device's camera stack. Package upgrades/removal do not delete keyring data.
+
+The GitHub Actions workflow builds amd64 and arm64 packages on Debian unstable
+for pull requests touching packaging or application files, version tags, and
+manual runs. Those artifacts target unstable, not necessarily the FuriOS release
+on your device. Builds do not publish releases or install the application.
+
+This is a local binary packaging workflow, not a Debian archive submission.
+A source-package submission additionally needs vendored or Debian-packaged Rust
+dependencies and their complete licensing inventory. The current helper downloads
+crates during preparation and does not produce an offline source package. Keep
+`Cargo.toml` and `debian/changelog` versions in sync when making releases.

@@ -1,0 +1,5 @@
+myotp (0.1.0-1) unstable; urgency=medium
+
+  * Initial local Debian package with desktop launcher and application icon.
+
+ -- 6rube <info@6rube.net>  Sun, 15 Nov 2026 16:00:00 +0100

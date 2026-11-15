@@ -1,0 +1,36 @@
+Source: myotp
+Section: utils
+Priority: optional
+Maintainer: 6rube <info@6rube.net>
+Build-Depends: debhelper-compat (= 13),
+ cargo (>= 1.92),
+ rustc (>= 1.92),
+ pkg-config,
+ libgtk-4-dev,
+ libglib2.0-dev-bin,
+ libgdk-pixbuf-2.0-dev,
+ libgstreamer1.0-dev,
+ libgstreamer-plugins-base1.0-dev,
+ gstreamer1.0-plugins-base,
+ gstreamer1.0-plugins-good,
+ desktop-file-utils,
+ appstream
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/6rube/MyOTP
+Vcs-Git: https://github.com/6rube/MyOTP.git
+Vcs-Browser: https://github.com/6rube/MyOTP
+
+Package: myotp
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends},
+ gstreamer1.0-plugins-base,
+ gstreamer1.0-plugins-good
+Recommends: gnome-keyring,
+ gstreamer1.0-libcamera
+Description: mobile-friendly OTP authenticator for Linux
+ Generate TOTP and HOTP codes, scan account setup QR codes with a camera,
+ and import or export authenticator backups. Account secrets are stored
+ using the desktop Secret Service keyring.
+ .
+ Supports SHA-1, SHA-256 and SHA-512 with six or eight digit codes.

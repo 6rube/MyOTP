@@ -27,3 +27,11 @@ rustc-ice-*.txt
 # Added by cargo
 
 /target
+
+# Debian packaging output
+/debian/myotp/
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.substvars
+/debian/*.debhelper

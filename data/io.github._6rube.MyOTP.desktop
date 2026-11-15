@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=MyOTP
+Comment=Generate one-time authentication codes
+Exec=myotp
+Icon=io.github._6rube.MyOTP
+Terminal=false
+Categories=Utility;
+Keywords=OTP;TOTP;HOTP;2FA;Authenticator;
+StartupNotify=true

@@ -10,6 +10,7 @@ mod otp;
 mod qr;
 mod secret;
 mod token;
+mod transfer;
 
 fn on_activate(application: &gtk::Application) {
     let window = gtk::ApplicationWindow::new(application);
@@ -50,9 +51,18 @@ fn main() {
     // Keep Tokio available while GTK runs its own main loop.
     let runtime = tokio::runtime::Runtime::new().expect("Failed to start Tokio runtime");
     let _runtime_guard = runtime.enter();
+    gtk::gio::resources_register_include!("myotp.gresource")
+        .expect("Could not register the MyOTP icon");
     let app = gtk::Application::builder()
-        .application_id("com.github.gtk-rs.examples.basic")
+        .application_id("io.github._6rube.MyOTP")
         .build();
+    app.connect_startup(|_| {
+        gtk::Window::set_default_icon_name("io.github._6rube.MyOTP");
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::IconTheme::for_display(&display)
+                .add_resource_path("/io/github/_6rube/MyOTP/icons");
+        }
+    });
     app.connect_activate(on_activate);
     app.run();
 }
