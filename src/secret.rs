@@ -145,6 +145,21 @@ pub async fn delete_account(account_id: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+pub async fn export_accounts() -> Result<Vec<Account>, Box<dyn Error>> {
+    let _guard = ACCOUNT_LOCK.lock().await;
+    let service = SecretService::connect(EncryptionType::Dh).await?;
+    let results = service
+        .search_items(HashMap::from([("application", APPLICATION)]))
+        .await?;
+    let mut accounts = Vec::new();
+    for item in results.unlocked.iter().chain(results.locked.iter()) {
+        item.unlock().await?;
+        let attributes = item.get_attributes().await?;
+        accounts.push(decode_account(&item.get_secret().await?, &attributes)?);
+    }
+    Ok(accounts)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

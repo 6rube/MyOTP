@@ -2,8 +2,10 @@ use gtk::{Orientation, prelude::*};
 
 mod accounts;
 mod add_account;
+mod backup;
 mod camera;
 mod manual;
+mod menu;
 mod otp;
 mod qr;
 mod secret;
@@ -38,6 +40,7 @@ fn on_activate(application: &gtk::Application) {
         content,
         move |_| add_account::show(&window, &content)
     ));
+    header.pack_end(&menu::build(&window, &content));
     header.pack_end(&add_button);
     window.set_titlebar(Some(&header));
     window.present();
