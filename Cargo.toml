@@ -6,6 +6,8 @@ edition = "2024"
 [dependencies]
 glib = "0.22.10"
 gtk = { version = "0.11.5", package = "gtk4" }
+secret-service = { version = "5", features = ["rt-tokio-crypto-rust"] }
+tokio = { version = "1", features = ["full"] }
 
 [[bin]]
 name = "myotp"

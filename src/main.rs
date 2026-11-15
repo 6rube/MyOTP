@@ -1,6 +1,7 @@
 
-use gtk::prelude::*;
+use gtk::{Stack, prelude::*, StackTransitionType,Orientation,Box};
 mod camera;
+mod manual;
 
 
 fn on_activate(application: &gtk::Application) {
@@ -37,26 +38,38 @@ fn open_add_token_dialog(window: &gtk::ApplicationWindow){
         .modal(true)
         .default_width(350)
         .build();
-
-    let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let stack = Stack::new();
+    stack.set_transition_type(
+    StackTransitionType::SlideLeftRight
+    );
+    let otp_add_type_picker = Box::new(Orientation::Vertical, 10);
+    let add_type_camera = Box::new(Orientation::Vertical, 10);
+    let add_type_manual = Box::new(Orientation::Vertical, 10);
 
     let button_manual = create_icon_and_text_button("list-add-symbolic", "Manual");
     let button_qr = create_icon_and_text_button("camera-photo-symbolic", "QR-Code");
 
-    button_qr.connect_clicked(glib::clone!(
-        #[weak]
-        window,
-        move |_| {
-            camera::scan_qr_code_dialog()
-        }
-    ));
+    otp_add_type_picker.append(&button_manual);
+    otp_add_type_picker.append(&button_qr);
 
-    content.append(&button_manual);
-    content.append(&button_qr);
+    let manual_page = manual::enter_secret_page(&dialog);
+    add_type_manual.append(&manual_page);
+    let camera_page = camera::scan_qr_code();
+    add_type_camera.append(&camera_page);
 
-    dialog.set_child(Some(&content));
+    stack.add_named(&otp_add_type_picker, Some("Choose Add Type"));
+    stack.add_named(&add_type_camera, Some("Camera"));
+    stack.add_named(&add_type_manual, Some("Manual"));
 
-     dialog.present();
+    let stack_clone = stack.clone();
+
+    button_manual.connect_clicked(move |_| {
+        stack_clone.set_visible_child_name("Manual");
+    });
+
+
+    dialog.set_child(Some(&stack));
+    dialog.present();
 }
 
 fn create_icon_and_text_button(icon_name: &str, text: &str) -> gtk::Button {
@@ -80,3 +93,4 @@ fn main() {
     app.connect_activate(on_activate);
     app.run();
 }
+
