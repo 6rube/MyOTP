@@ -54,7 +54,7 @@ pub fn account_button(account: &AccountSummary) -> gtk::Button {
     row.set_margin_bottom(10);
     row.set_margin_start(6);
     row.set_margin_end(6);
-    let icon = gtk::Image::from_icon_name("dialog-password-symbolic");
+    let icon = gtk::Image::from_icon_name(&account.icon);
     icon.set_pixel_size(32);
     let details = gtk::Box::new(gtk::Orientation::Vertical, 4);
     let name = gtk::Label::new(Some(&account.name));

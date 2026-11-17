@@ -1,26 +1,118 @@
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
 use gtk::{Orientation, prelude::*};
 
-use crate::{secret, token};
+use crate::{manual, secret, token};
 
-pub fn refresh(window: &gtk::ApplicationWindow, content: &gtk::Box) {
-    clear(content);
-    content.append(&gtk::Label::new(Some("Loading accounts…")));
+pub struct AccountList {
+    pub widget: gtk::Box,
+    search: gtk::SearchEntry,
+    cards: gtk::Box,
+    message: gtk::Label,
+    rows: RefCell<Vec<(secret::AccountSummary, gtk::Box)>>,
+    generation: Cell<u64>,
+}
+
+impl AccountList {
+    pub fn new() -> Rc<Self> {
+        let widget = gtk::Box::new(Orientation::Vertical, 12);
+        widget.set_margin_top(12);
+        widget.set_margin_bottom(12);
+        widget.set_margin_start(12);
+        widget.set_margin_end(12);
+        let search = gtk::SearchEntry::new();
+        search.set_placeholder_text(Some("Search accounts…"));
+        search.set_tooltip_text(Some("Search by name or identity"));
+        widget.append(&search);
+        let cards = gtk::Box::new(Orientation::Vertical, 8);
+        let message = gtk::Label::new(None);
+        message.set_wrap(true);
+        cards.append(&message);
+        let scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vscrollbar_policy(gtk::PolicyType::Automatic)
+            .vexpand(true)
+            .child(&cards)
+            .build();
+        widget.append(&scroll);
+        let list = Rc::new(Self {
+            widget,
+            search,
+            cards,
+            message,
+            rows: RefCell::new(Vec::new()),
+            generation: Cell::new(0),
+        });
+        list.search.connect_changed(glib::clone!(
+            #[weak]
+            list,
+            move |_| list.filter()
+        ));
+        list
+    }
+
+    fn filter(&self) {
+        let rows = self.rows.borrow();
+        if rows.is_empty() {
+            return;
+        }
+        let query = self.search.text();
+        let mut visible = 0;
+        for (account, card) in rows.iter() {
+            let matches = matches_query(account, &query);
+            card.set_visible(matches);
+            visible += usize::from(matches);
+        }
+        self.message.set_text("No accounts match your search.");
+        self.message.set_visible(visible == 0);
+    }
+
+    fn clear(&self) {
+        for (_, card) in self.rows.borrow_mut().drain(..) {
+            self.cards.remove(&card);
+        }
+    }
+
+    fn show_message(&self, message: &str) {
+        self.message.set_text(message);
+        self.message.set_visible(true);
+    }
+}
+
+fn matches_query(account: &secret::AccountSummary, query: &str) -> bool {
+    let query = query.trim().to_lowercase();
+    account.name.to_lowercase().contains(&query) || account.identity.to_lowercase().contains(&query)
+}
+
+pub fn refresh(window: &gtk::ApplicationWindow, content: &Rc<AccountList>) {
+    content.clear();
+    content.show_message("Loading accounts…");
+    let generation = content.generation.get().wrapping_add(1);
+    content.generation.set(generation);
     let window = window.clone();
     let content = content.clone();
     glib::spawn_future_local(async move {
         let accounts = secret::list_accounts().await;
-        clear(&content);
+        if content.generation.get() != generation {
+            return;
+        }
         match accounts {
             Ok(accounts) if accounts.is_empty() => {
-                show_message(&content, "No saved accounts yet. Click + to add one.");
+                content.show_message("No saved accounts yet. Click + to add one.");
             }
             Ok(accounts) => {
                 for account in accounts {
-                    content.append(&account_card(&window, &content, account));
+                    let card = account_card(&window, &content, &account);
+                    content.cards.append(&card);
+                    content.rows.borrow_mut().push((account, card));
                 }
+                content.filter();
             }
             Err(error) => {
-                show_message(&content, &format!("Could not load accounts: {error}"));
+                content.show_message(&format!("Could not load accounts: {error}"));
             }
         }
     });
@@ -28,15 +120,29 @@ pub fn refresh(window: &gtk::ApplicationWindow, content: &gtk::Box) {
 
 fn account_card(
     window: &gtk::ApplicationWindow,
-    content: &gtk::Box,
-    account: secret::AccountSummary,
+    content: &Rc<AccountList>,
+    account: &secret::AccountSummary,
 ) -> gtk::Box {
     let card = gtk::Box::new(Orientation::Horizontal, 6);
-    card.append(&token::account_button(&account));
+    card.append(&token::account_button(account));
+    let actions = gtk::Box::new(Orientation::Vertical, 4);
+    actions.set_valign(gtk::Align::Center);
+    card.append(&actions);
+    let edit = gtk::Button::from_icon_name("document-edit-symbolic");
+    edit.set_tooltip_text(Some(&format!("Edit {}", account.name)));
+    actions.append(&edit);
+    let edit_account = account.clone();
+    edit.connect_clicked(glib::clone!(
+        #[weak]
+        window,
+        #[weak]
+        content,
+        move |_| manual::show_edit(&window, &content, &edit_account)
+    ));
     let delete = gtk::Button::from_icon_name("user-trash-symbolic");
     delete.set_tooltip_text(Some(&format!("Delete {}", account.name)));
-    delete.set_valign(gtk::Align::Center);
-    card.append(&delete);
+    actions.append(&delete);
+    let account = account.clone();
     delete.connect_clicked(glib::clone!(
         #[weak]
         window,
@@ -51,7 +157,7 @@ fn account_card(
 
 fn confirm_delete(
     window: &gtk::ApplicationWindow,
-    content: &gtk::Box,
+    content: &Rc<AccountList>,
     card: &gtk::Box,
     account: &secret::AccountSummary,
 ) {
@@ -101,7 +207,7 @@ fn confirm_delete(
 
 async fn delete_account(
     window: gtk::ApplicationWindow,
-    content: gtk::Box,
+    content: Rc<AccountList>,
     card: gtk::Box,
     id: String,
 ) {
@@ -121,24 +227,26 @@ async fn delete_account(
         return;
     }
 
-    if card.parent().as_ref() != Some(content.upcast_ref()) {
-        refresh(&window, &content);
-        return;
-    }
-    content.remove(&card);
-    if content.first_child().is_none() {
-        show_message(&content, "No saved accounts yet. Click + to add one.");
-    }
+    refresh(&window, &content);
 }
 
-fn show_message(content: &gtk::Box, message: &str) {
-    let label = gtk::Label::new(Some(message));
-    label.set_wrap(true);
-    content.append(&label);
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-fn clear(content: &gtk::Box) {
-    while let Some(child) = content.first_child() {
-        content.remove(&child);
+    #[test]
+    fn search_matches_names_and_identities_without_case_or_outer_spaces() {
+        let account = secret::AccountSummary {
+            id: "private-id".into(),
+            name: "GitHub".into(),
+            identity: "Älice@example.com".into(),
+            icon: crate::icons::DEFAULT.into(),
+        };
+        for query in ["", "  ", " GITHUB ", "hub", "äLICE", "EXAMPLE.COM"] {
+            assert!(matches_query(&account, query));
+        }
+        for query in ["gitlab", "private-id"] {
+            assert!(!matches_query(&account, query));
+        }
     }
 }

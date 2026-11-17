@@ -2,7 +2,7 @@ use gtk::{Orientation, prelude::*};
 
 use crate::{accounts, camera, manual};
 
-pub fn show(window: &gtk::ApplicationWindow, accounts: &gtk::Box) {
+pub fn show(window: &gtk::ApplicationWindow, accounts: &std::rc::Rc<accounts::AccountList>) {
     let dialog = gtk::Dialog::builder()
         .title("Add OTP")
         .transient_for(window)

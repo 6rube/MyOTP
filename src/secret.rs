@@ -6,7 +6,7 @@ use crate::otp::{Account, Algorithm, OtpKind};
 
 const APPLICATION: &str = "my-otp-client";
 const FORMAT: &str = "myotp-json-v1";
-// Keep deletion and HOTP counter updates from racing within this application.
+// Serialize edits, deletion, and HOTP counter updates within this application.
 static ACCOUNT_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[derive(Clone)]
@@ -14,6 +14,7 @@ pub struct AccountSummary {
     pub id: String,
     pub name: String,
     pub identity: String,
+    pub icon: String,
 }
 
 pub enum RevealedToken {
@@ -22,6 +23,7 @@ pub enum RevealedToken {
 }
 
 pub async fn list_accounts() -> Result<Vec<AccountSummary>, Box<dyn Error>> {
+    let _guard = ACCOUNT_LOCK.lock().await;
     let service = SecretService::connect(EncryptionType::Dh).await?;
     let results = service
         .search_items(HashMap::from([("application", APPLICATION)]))
@@ -34,6 +36,13 @@ pub async fn list_accounts() -> Result<Vec<AccountSummary>, Box<dyn Error>> {
                 id: id.clone(),
                 name: attributes.get("name").unwrap_or(id).clone(),
                 identity: attributes.get("identity").cloned().unwrap_or_default(),
+                icon: crate::icons::normalize(
+                    attributes
+                        .get("icon")
+                        .map(String::as_str)
+                        .unwrap_or_default(),
+                )
+                .into(),
             });
         }
     }
@@ -45,6 +54,10 @@ pub async fn list_accounts() -> Result<Vec<AccountSummary>, Box<dyn Error>> {
 }
 
 pub async fn write_account(account: &Account) -> Result<(), Box<dyn Error>> {
+    write_account_with_icon(account, crate::icons::DEFAULT).await
+}
+
+pub async fn write_account_with_icon(account: &Account, icon: &str) -> Result<(), Box<dyn Error>> {
     account.validate()?;
     let service = SecretService::connect(EncryptionType::Dh).await?;
     let collection = service.get_default_collection().await?;
@@ -60,12 +73,112 @@ pub async fn write_account(account: &Account) -> Result<(), Box<dyn Error>> {
                 ("name", account.name.as_str()),
                 ("identity", account.identity.as_str()),
                 ("format", FORMAT),
+                ("icon", crate::icons::normalize(icon)),
             ]),
             &payload,
             false,
             "application/json",
         )
         .await?;
+    Ok(())
+}
+
+pub async fn read_account(account_id: &str) -> Result<Account, Box<dyn Error>> {
+    let _guard = ACCOUNT_LOCK.lock().await;
+    let service = SecretService::connect(EncryptionType::Dh).await?;
+    let results = service
+        .search_items(HashMap::from([
+            ("application", APPLICATION),
+            ("account_id", account_id),
+        ]))
+        .await?;
+    let item = results
+        .unlocked
+        .first()
+        .or_else(|| results.locked.first())
+        .ok_or("Account not found.")?;
+    item.unlock().await?;
+    decode_account(&item.get_secret().await?, &item.get_attributes().await?)
+}
+
+fn merge_edit(
+    original: &Account,
+    current: &Account,
+    edited: &Account,
+) -> Result<Account, &'static str> {
+    let mut expected = original.clone();
+    expected.counter = current.counter;
+    if &expected != current
+        || (original.counter != current.counter && edited.counter != original.counter)
+    {
+        return Err(
+            "This account changed while you were editing it. Close and reopen the editor to load its latest settings.",
+        );
+    }
+    let mut updated = edited.clone();
+    if edited.counter == original.counter {
+        updated.counter = current.counter;
+    }
+    updated.validate()?;
+    Ok(updated)
+}
+
+pub async fn update_account(
+    account_id: &str,
+    original: &Account,
+    edited: &Account,
+    icon: &str,
+) -> Result<(), Box<dyn Error>> {
+    let _guard = ACCOUNT_LOCK.lock().await;
+    let service = SecretService::connect(EncryptionType::Dh).await?;
+    let results = service
+        .search_items(HashMap::from([
+            ("application", APPLICATION),
+            ("account_id", account_id),
+        ]))
+        .await?;
+    let item = results
+        .unlocked
+        .first()
+        .or_else(|| results.locked.first())
+        .ok_or("Account not found.")?;
+    item.unlock().await?;
+    let mut attributes = item.get_attributes().await?;
+    let old_payload = item.get_secret().await?;
+    let current = decode_account(&old_payload, &attributes)?;
+    let updated = merge_edit(original, &current, edited)?;
+    attributes.insert("name".into(), updated.name.clone());
+    attributes.insert("identity".into(), updated.identity.clone());
+    attributes.insert("icon".into(), crate::icons::normalize(icon).into());
+    attributes.insert("format".into(), FORMAT.into());
+    item.set_secret(&serde_json::to_vec(&updated)?, "application/json")
+        .await?;
+    if let Err(error) = item
+        .set_attributes(
+            attributes
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.as_str()))
+                .collect(),
+        )
+        .await
+    {
+        // Restore the old payload if the searchable metadata could not be saved.
+        if item
+            .set_secret(&old_payload, "application/json")
+            .await
+            .is_err()
+        {
+            return Err(
+                "The account was partly saved. Close and reopen the editor to check its settings."
+                    .into(),
+            );
+        }
+        return Err(error.into());
+    }
+    // The label is cosmetic in keyring managers; all application data is saved above.
+    let _ = item
+        .set_label(&format!("OTP - {} ({})", updated.name, updated.identity))
+        .await;
     Ok(())
 }
 
@@ -163,6 +276,64 @@ pub async fn export_accounts() -> Result<Vec<Account>, Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn saved_account() -> Account {
+        Account {
+            name: "Example".into(),
+            identity: "alice@example.com".into(),
+            secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into(),
+            kind: OtpKind::Hotp,
+            digits: 6,
+            algorithm: Algorithm::Sha1,
+            period: 30,
+            counter: 10,
+        }
+    }
+
+    #[test]
+    fn editing_details_preserves_secret_and_latest_hotp_counter() {
+        let original = saved_account();
+        let mut current = original.clone();
+        current.counter += 1;
+        let mut edited = original.clone();
+        edited.name = "Renamed".into();
+        edited.identity = "new@example.com".into();
+        let updated = merge_edit(&original, &current, &edited).unwrap();
+        assert_eq!(updated.name, edited.name);
+        assert_eq!(updated.identity, edited.identity);
+        assert_eq!(updated.secret, original.secret);
+        assert_eq!(updated.counter, 11);
+        assert_eq!(updated.hotp(updated.counter), current.hotp(current.counter));
+    }
+
+    #[test]
+    fn edits_allow_otp_settings_and_explicit_counter_changes() {
+        let original = saved_account();
+        let mut edited = original.clone();
+        edited.counter = 42;
+        edited.algorithm = Algorithm::Sha512;
+        edited.digits = 8;
+        edited.period = 60;
+        edited.secret = "MZXW6".into();
+        assert!(merge_edit(&original, &original, &edited).unwrap() == edited);
+        edited.kind = OtpKind::Totp;
+        assert!(merge_edit(&original, &original, &edited).unwrap() == edited);
+        edited.secret = "invalid!".into();
+        assert!(merge_edit(&original, &original, &edited).is_err());
+    }
+
+    #[test]
+    fn conflicting_edits_do_not_overwrite_newer_settings_or_counters() {
+        let original = saved_account();
+        let mut current = original.clone();
+        let mut edited = original.clone();
+        current.counter += 1;
+        edited.counter = 5;
+        assert!(merge_edit(&original, &current, &edited).is_err());
+        current = original.clone();
+        current.name = "Changed elsewhere".into();
+        assert!(merge_edit(&original, &current, &edited).is_err());
+    }
 
     #[test]
     fn existing_secrets_use_standard_totp_defaults() {

@@ -1,9 +1,10 @@
-use gtk::{Orientation, prelude::*};
+use gtk::prelude::*;
 
 mod accounts;
 mod add_account;
 mod backup;
 mod camera;
+mod icons;
 mod manual;
 mod menu;
 mod otp;
@@ -19,17 +20,8 @@ fn on_activate(application: &gtk::Application) {
     let header = gtk::HeaderBar::new();
     header.set_title_widget(Some(&gtk::Label::new(Some("MyOTP"))));
 
-    let content = gtk::Box::new(Orientation::Vertical, 8);
-    content.set_margin_top(12);
-    content.set_margin_bottom(12);
-    content.set_margin_start(12);
-    content.set_margin_end(12);
-    let scroll = gtk::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .vscrollbar_policy(gtk::PolicyType::Automatic)
-        .child(&content)
-        .build();
-    window.set_child(Some(&scroll));
+    let content = accounts::AccountList::new();
+    window.set_child(Some(&content.widget));
     accounts::refresh(&window, &content);
 
     let add_button = gtk::Button::from_icon_name("list-add-symbolic");
@@ -37,7 +29,7 @@ fn on_activate(application: &gtk::Application) {
     add_button.connect_clicked(glib::clone!(
         #[weak]
         window,
-        #[weak]
+        #[strong]
         content,
         move |_| add_account::show(&window, &content)
     ));

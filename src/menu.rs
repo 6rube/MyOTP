@@ -20,7 +20,10 @@ impl Operation {
     }
 }
 
-pub fn build(window: &gtk::ApplicationWindow, content: &gtk::Box) -> gtk::MenuButton {
+pub fn build(
+    window: &gtk::ApplicationWindow,
+    content: &std::rc::Rc<accounts::AccountList>,
+) -> gtk::MenuButton {
     let menu = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
         .tooltip_text("Menu")
@@ -66,7 +69,11 @@ pub fn build(window: &gtk::ApplicationWindow, content: &gtk::Box) -> gtk::MenuBu
     menu
 }
 
-fn choose_format(window: &gtk::ApplicationWindow, content: &gtk::Box, operation: Operation) {
+fn choose_format(
+    window: &gtk::ApplicationWindow,
+    content: &std::rc::Rc<accounts::AccountList>,
+    operation: Operation,
+) {
     let dialog = gtk::Dialog::builder()
         .title(format!("{} format", operation.label()))
         .transient_for(window)
@@ -119,7 +126,7 @@ fn choose_format(window: &gtk::ApplicationWindow, content: &gtk::Box, operation:
 
 fn choose_file(
     window: &gtk::ApplicationWindow,
-    content: &gtk::Box,
+    content: &std::rc::Rc<accounts::AccountList>,
     operation: Operation,
     format: Format,
 ) {
@@ -171,7 +178,7 @@ fn choose_file(
 
 fn transfer_dialog(
     window: &gtk::ApplicationWindow,
-    content: &gtk::Box,
+    content: &std::rc::Rc<accounts::AccountList>,
     operation: Operation,
     format: Format,
     path: PathBuf,
