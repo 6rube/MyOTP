@@ -6,6 +6,8 @@
 
 A simple OTP authenticator for Linux phones and desktops.
 
+Current version: **0.1.2**. See the [release notes](CHANGELOG.md).
+
 ## Install from a release
 
 On Debian or FuriOS, download the `.deb` for your device from

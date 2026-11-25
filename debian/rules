@@ -8,6 +8,7 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 	dh $@
 
 override_dh_auto_configure:
+	sh scripts/check-release.sh
 	desktop-file-validate data/io.github._6rube.MyOTP.desktop
 	appstreamcli validate --no-net data/io.github._6rube.MyOTP.metainfo.xml
 
@@ -24,6 +25,9 @@ override_dh_auto_install:
 	install -Dm644 data/io.github._6rube.MyOTP.desktop debian/myotp/usr/share/applications/io.github._6rube.MyOTP.desktop
 	install -Dm644 data/logo.svg debian/myotp/usr/share/icons/hicolor/scalable/apps/io.github._6rube.MyOTP.svg
 	install -Dm644 data/io.github._6rube.MyOTP.metainfo.xml debian/myotp/usr/share/metainfo/io.github._6rube.MyOTP.metainfo.xml
+
+override_dh_installchangelogs:
+	dh_installchangelogs CHANGELOG.md
 
 override_dh_auto_clean:
 	cargo clean --target-dir target/debian-build

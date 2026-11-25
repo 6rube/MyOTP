@@ -21,4 +21,16 @@
     <binary>myotp</binary>
   </provides>
   <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.2" date="2026-11-25">
+      <description>
+        <ul>
+          <li>Search accounts by name or identity and edit account settings and icons.</li>
+          <li>Copy OTP codes with a dedicated clipboard button.</li>
+          <li>Access Edit and Delete from each account's three-dot menu.</li>
+          <li>Preserve HOTP counters and detect conflicting account edits.</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
 </component>
