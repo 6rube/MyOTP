@@ -31,7 +31,8 @@ On Arch Linux, use the source build instructions below.
 - Generate time-based (TOTP) and counter-based (HOTP) codes.
 - Add accounts by scanning a QR code or entering details manually.
 - Search accounts by name or identity using the search bar above the list.
-- Edit saved accounts and choose an icon using the pencil button beside an entry.
+- Copy OTP codes to the clipboard with the copy button beside an entry.
+- Edit or delete saved accounts using the three-dot menu beside an entry.
 - Store account secrets in the system keyring.
 - Import and export encrypted FreeOTP Android 2.x backups, unencrypted Aegis JSON,
   Google migration text, and `otpauth://` text files.

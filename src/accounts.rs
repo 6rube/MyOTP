@@ -124,24 +124,38 @@ fn account_card(
     account: &secret::AccountSummary,
 ) -> gtk::Box {
     let card = gtk::Box::new(Orientation::Horizontal, 6);
-    card.append(&token::account_button(account));
+    let copy = gtk::Button::from_icon_name("edit-copy-symbolic");
+    copy.set_tooltip_text(Some("Copy OTP token to clipboard"));
+    card.append(&token::account_button(account, &copy));
     let actions = gtk::Box::new(Orientation::Vertical, 4);
     actions.set_valign(gtk::Align::Center);
     card.append(&actions);
-    let edit = gtk::Button::from_icon_name("document-edit-symbolic");
-    edit.set_tooltip_text(Some(&format!("Edit {}", account.name)));
-    actions.append(&edit);
+    let menu = gtk::MenuButton::builder()
+        .icon_name("view-more-symbolic")
+        .tooltip_text(format!("More actions for {}", account.name))
+        .build();
+    let popover = gtk::Popover::new();
+    let items = gtk::Box::new(Orientation::Vertical, 4);
+    let edit = gtk::Button::with_label("Edit");
+    edit.add_css_class("flat");
+    items.append(&edit);
     let edit_account = account.clone();
     edit.connect_clicked(glib::clone!(
         #[weak]
         window,
         #[weak]
         content,
-        move |_| manual::show_edit(&window, &content, &edit_account)
+        #[weak]
+        popover,
+        move |_| {
+            popover.popdown();
+            manual::show_edit(&window, &content, &edit_account);
+        }
     ));
-    let delete = gtk::Button::from_icon_name("user-trash-symbolic");
-    delete.set_tooltip_text(Some(&format!("Delete {}", account.name)));
-    actions.append(&delete);
+    let delete = gtk::Button::with_label("Delete");
+    delete.add_css_class("flat");
+    delete.add_css_class("destructive-action");
+    items.append(&delete);
     let account = account.clone();
     delete.connect_clicked(glib::clone!(
         #[weak]
@@ -150,8 +164,17 @@ fn account_card(
         content,
         #[weak]
         card,
-        move |_| confirm_delete(&window, &content, &card, &account)
+        #[weak]
+        popover,
+        move |_| {
+            popover.popdown();
+            confirm_delete(&window, &content, &card, &account);
+        }
     ));
+    popover.set_child(Some(&items));
+    menu.set_popover(Some(&popover));
+    actions.append(&menu);
+    actions.append(&copy);
     card
 }
 

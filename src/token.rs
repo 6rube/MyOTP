@@ -11,17 +11,20 @@ use crate::secret::{AccountSummary, RevealedToken};
 #[derive(Clone)]
 struct InlineView {
     button: glib::WeakRef<gtk::Button>,
+    copy: glib::WeakRef<gtk::Button>,
     stack: glib::WeakRef<gtk::Stack>,
     code: glib::WeakRef<gtk::Label>,
     status: glib::WeakRef<gtk::Label>,
     timer: Rc<RefCell<Option<glib::SourceId>>>,
     generation: Rc<Cell<u64>>,
+    lifetime: Rc<RefCell<Option<TokenLifetime>>>,
 }
 
 impl InlineView {
     fn restore_details(&self) {
         // Invalidate an outstanding keyring request when the row is hidden or removed.
         self.generation.set(self.generation.get().wrapping_add(1));
+        self.lifetime.borrow_mut().take();
         if let Some(stack) = self.stack.upgrade() {
             stack.set_visible_child_name("details");
         }
@@ -35,6 +38,28 @@ impl InlineView {
             button.set_sensitive(true);
             button.set_tooltip_text(Some("Show OTP token"));
         }
+        if let Some(copy) = self.copy.upgrade() {
+            copy.set_sensitive(true);
+            copy.set_tooltip_text(Some("Copy OTP token to clipboard"));
+        }
+    }
+
+    fn copy_token(&self) -> bool {
+        if self
+            .lifetime
+            .borrow()
+            .as_ref()
+            .and_then(TokenLifetime::remaining)
+            .is_none()
+        {
+            return false;
+        }
+        let (Some(copy), Some(code)) = (self.copy.upgrade(), self.code.upgrade()) else {
+            return false;
+        };
+        copy.clipboard().set_text(&code.text());
+        copy.set_tooltip_text(Some("OTP token copied to clipboard"));
+        true
     }
 
     fn hide(&self) {
@@ -45,7 +70,7 @@ impl InlineView {
     }
 }
 
-pub fn account_button(account: &AccountSummary) -> gtk::Button {
+pub fn account_button(account: &AccountSummary, copy: &gtk::Button) -> gtk::Button {
     let button = gtk::Button::new();
     button.set_hexpand(true);
     button.set_tooltip_text(Some("Show OTP token"));
@@ -94,14 +119,24 @@ pub fn account_button(account: &AccountSummary) -> gtk::Button {
     button.set_child(Some(&row));
     let view = InlineView {
         button: button.downgrade(),
+        copy: copy.downgrade(),
         stack: stack.downgrade(),
         code: code.downgrade(),
         status: status.downgrade(),
         timer: Rc::new(RefCell::new(None)),
         generation: Rc::new(Cell::new(0)),
+        lifetime: Rc::new(RefCell::new(None)),
     };
     let unmap_view = view.clone();
     button.connect_unmap(move |_| unmap_view.hide());
+    let copy_view = view.clone();
+    let copy_id = account.id.clone();
+    copy.connect_clicked(move |_| {
+        if !copy_view.copy_token() {
+            copy_view.hide();
+            load_token(copy_id.clone(), copy_view.clone(), true);
+        }
+    });
     let id = account.id.clone();
     button.connect_clicked(move |_| {
         let Some(stack) = view.stack.upgrade() else {
@@ -110,7 +145,7 @@ pub fn account_button(account: &AccountSummary) -> gtk::Button {
         if stack.visible_child_name().as_deref() == Some("token") {
             view.hide();
         } else {
-            load_token(id.clone(), view.clone());
+            load_token(id.clone(), view.clone(), false);
         }
     });
     button
@@ -130,6 +165,7 @@ fn unix_seconds() -> Result<u64, &'static str> {
         .map_err(|_| "Your system clock is before the Unix epoch.")
 }
 
+#[derive(Clone)]
 enum TokenLifetime {
     Totp { period: u64, step: u64 },
     Hotp { until: Instant },
@@ -154,9 +190,10 @@ impl TokenLifetime {
     }
 }
 
-fn load_token(id: String, view: InlineView) {
-    let (Some(button), Some(stack), Some(code), Some(status)) = (
+fn load_token(id: String, view: InlineView, copy_to_clipboard: bool) {
+    let (Some(button), Some(copy), Some(stack), Some(code), Some(status)) = (
         view.button.upgrade(),
+        view.copy.upgrade(),
         view.stack.upgrade(),
         view.code.upgrade(),
         view.status.upgrade(),
@@ -164,6 +201,7 @@ fn load_token(id: String, view: InlineView) {
         return;
     };
     button.set_sensitive(false);
+    copy.set_sensitive(false);
     stack.set_visible_child_name("token");
     code.set_text("Loading…");
     status.set_text("");
@@ -174,6 +212,7 @@ fn load_token(id: String, view: InlineView) {
             return;
         }
         button.set_sensitive(true);
+        copy.set_sensitive(true);
         button.set_tooltip_text(Some("Hide OTP token"));
         let (token, lifetime) = match result.and_then(prepare_display) {
             Ok(display) => display,
@@ -185,6 +224,10 @@ fn load_token(id: String, view: InlineView) {
             }
         };
         code.set_text(&token);
+        *view.lifetime.borrow_mut() = Some(lifetime.clone());
+        if copy_to_clipboard {
+            view.copy_token();
+        }
         start_expiry_timer(&view, lifetime);
     });
 }
