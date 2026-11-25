@@ -60,6 +60,10 @@ metadata in sync when making releases; `sh scripts/check-release.sh` verifies th
    `cargo test --locked -- --include-ignored` to verify FreeOTP export compatibility.
 2. Build packages with `./scripts/build-deb.sh` in a matching Debian environment,
    or run the Debian package workflow manually for both architectures.
+   After pushing release changes, select **Actions → Debian package → Run workflow**
+   and choose `main`, or run `gh workflow run debian.yml --ref main`.
+   **Re-run jobs** on an older run rebuilds that run's original commit; it does
+   not pick up the latest changes from `main`.
 3. Install the appropriate package on a test device. Check account search,
    reveal/copy, Edit/Delete, camera scanning, and import/export before tagging.
 4. Commit the release preparation and push tag `0.1.2`. This starts the amd64 and
