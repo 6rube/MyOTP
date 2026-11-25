@@ -23,7 +23,7 @@ endif
 override_dh_auto_install:
 	install -Dm755 target/debian-build/release/myotp debian/myotp/usr/bin/myotp
 	install -Dm644 data/io.github._6rube.MyOTP.desktop debian/myotp/usr/share/applications/io.github._6rube.MyOTP.desktop
-	install -Dm644 data/logo.svg debian/myotp/usr/share/icons/hicolor/scalable/apps/io.github._6rube.MyOTP.svg
+	install -Dm644 data/logo.png debian/myotp/usr/share/pixmaps/io.github._6rube.MyOTP.png
 	install -Dm644 data/io.github._6rube.MyOTP.metainfo.xml debian/myotp/usr/share/metainfo/io.github._6rube.MyOTP.metainfo.xml
 
 override_dh_installchangelogs:

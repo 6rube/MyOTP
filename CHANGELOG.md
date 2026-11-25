@@ -9,6 +9,7 @@
   HOTP code reuses that code without advancing its counter again.
 - Open Edit and Delete from the vertical three-dot menu beside each account.
   Deleting an account requires confirmation.
+- Use the square PNG logo for the launcher, startup splash, and in-app icon.
 - Preserve the latest HOTP counter when editing account details and reject
   conflicting updates.
 - Align Debian package and AppStream release metadata with the application

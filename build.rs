@@ -2,7 +2,7 @@ use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=data/myotp.gresource.xml");
-    println!("cargo:rerun-if-changed=data/logo.svg");
+    println!("cargo:rerun-if-changed=data/logo.png");
     let output = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo must set OUT_DIR"))
         .join("myotp.gresource");
     let status = Command::new("glib-compile-resources")

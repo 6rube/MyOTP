@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <gresource prefix="/io/github/_6rube/MyOTP/icons">
-    <file alias="scalable/apps/io.github._6rube.MyOTP.svg">logo.svg</file>
+    <file alias="io.github._6rube.MyOTP.png">logo.png</file>
   </gresource>
 </gresources>
