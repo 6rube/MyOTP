@@ -35,3 +35,7 @@ rustc-ice-*.txt
 /debian/files
 /debian/*.substvars
 /debian/*.debhelper
+
+# Other
+/.vscode/
+/.devcontainer/
