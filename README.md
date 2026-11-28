@@ -10,46 +10,41 @@ Current version: **0.1.2**. See the [release notes](CHANGELOG.md).
 
 ## Install from a release
 
+### Dependecies
+
+A running system keyring, such as GNOME
+Keyring, is required to save accounts.
+
+### Installation
+
 On Debian or FuriOS, download the `.deb` for your device from
 [Releases](https://github.com/6rube/MyOTP/releases):
 
-- **arm64** for FLX1s and other ARM64 devices.
+- **arm64** for ARM64 devices.
 - **amd64** for x86-64 PCs.
 
-Choose a release compatible with your distribution, then open a terminal in
-the download folder and install it, replacing the filename below:
+Open a terminal in
+the download folder, unzip and install it. replacing the filename below:
 
 ```sh
 sudo apt install ./myotp_VERSION_ARCH.deb
 ```
 
-Launch **MyOTP** from your app menu. A running system keyring, such as GNOME
-Keyring, is required to save accounts.
+Launch **MyOTP** from your app menu.
 
-On Arch Linux, use the source build instructions below.
+## Preview
+
+![image](/data/example.gif)
 
 ## Features
 
 - Generate time-based (TOTP) and counter-based (HOTP) codes.
 - Add accounts by scanning a QR code or entering details manually.
-- Search accounts by name or identity using the search bar above the list.
-- Copy OTP codes to the clipboard with the copy button beside an entry.
-- Edit or delete saved accounts using the three-dot menu beside an entry.
 - Store account secrets in the system keyring.
 - Import and export encrypted FreeOTP Android 2.x backups, unencrypted Aegis JSON,
   Google migration text, and `otpauth://` text files.
 - Support 6- and 8-digit codes with SHA-1, SHA-256, or SHA-512.
 - A mobile-friendly GTK interface.
-
-Google migration imports use text files; the camera scans individual account
-QR codes. Unencrypted exports contain your OTP secrets—keep them private.
-
-FreeOTP 1.x backups are not supported; the encrypted FreeOTP format requires
-FreeOTP Android 2.x.
-
-When editing an account, leave the secret field blank to keep its current secret.
-Icons are saved locally with each keyring entry; backup formats transfer account
-details and OTP settings but do not include these icon choices.
 
 ## Build from source
 
@@ -61,7 +56,7 @@ Dependencies:
 - GStreamer core, app, and video libraries, plus the base and good plugins.
 - A running Secret Service keyring, such as GNOME Keyring, to save accounts.
 
-**Debian / FuriOS**
+**Debian**
 
 ```sh
 sudo apt update
@@ -97,4 +92,3 @@ cargo build --release --locked
 Run tests with `cargo test --locked`.
 
 To build a `.deb`, follow the [Debian packaging instructions](debian/README.md).
-Packaging requires a Debian environment; on Arch, use a Debian container.
