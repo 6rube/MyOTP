@@ -89,10 +89,10 @@ cargo build --release --locked
 ./target/release/myotp
 ```
 
-# Resources
-
-[Linuxphone Forum](https://linuxphone.io/)
-
 Run tests with `cargo test --locked`.
 
 To build a `.deb`, follow the [Debian packaging instructions](debian/README.md).
+
+# Resources
+
+[Linuxphone Forum](https://linuxphone.io/)
